@@ -98,8 +98,31 @@
   .pill-nav{left:16px;right:16px;top:10px}
   .pn-links{display:none}
   .pn-menu{display:grid}
-  .pill-nav.is-open .pn-links{display:flex;position:absolute;top:66px;right:0;flex-direction:column;align-items:stretch;gap:3px;padding:8px;border-radius:26px;background:rgba(250,246,236,.97);box-shadow:0 20px 40px -24px rgba(30,42,32,.6),inset 0 0 0 1px var(--line-soft)}
-  .pill-nav.is-open .pn-links a{justify-content:center}
+  /* mobile menu: a full-screen panel, not a dropdown */
+  .pill-nav{position:fixed;z-index:90}
+  .pill-nav.is-open .pn-bar{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .pill-nav.is-open .pn-logo{position:relative;z-index:86}
+  .pill-nav.is-open .pn-icon{position:relative;z-index:86}
+  .pill-nav.is-open .pn-links{
+    display:flex;position:fixed;inset:0;z-index:80;height:100vh;min-height:100vh;
+    flex-direction:column;justify-content:center;align-items:center;
+    gap:0;padding:120px 28px 56px;
+    background:var(--cream);
+    box-shadow:none;border-radius:0;
+  }
+  .pill-nav.is-open .pn-links a{
+    width:100%;max-width:460px;height:auto;min-height:72px;
+    display:flex;align-items:center;justify-content:center;
+    padding:0 16px;margin:0;
+    background:none;border-radius:0;border-bottom:1px solid var(--line-soft);
+    font-family:var(--f-display);font-size:23px;font-weight:400;letter-spacing:-.01em;
+    color:var(--ink);
+  }
+  .pill-nav.is-open .pn-links a:first-child{border-top:1px solid var(--line-soft)}
+  .pill-nav.is-open .pn-links a:active{background:var(--cream-2)}
+  .pill-nav.is-open .pn-menu span:nth-child(1){transform:translateY(2.5px) rotate(45deg)}
+  .pill-nav.is-open .pn-menu span:nth-child(2){transform:translateY(-2.5px) rotate(-45deg)}
+  body.menu-open{overflow:hidden}
 }
 
 .hero{position:relative;display:block;min-height:0;height:clamp(620px,100svh,960px);padding:0;overflow:hidden;isolation:isolate;width:calc(100vw - var(--sb,0px));margin-left:calc(50% - 50vw + var(--sb,0px)/2);background:linear-gradient(#FCFAF2 0,#F3EEDF 45%,#DCE2CE 100%)}

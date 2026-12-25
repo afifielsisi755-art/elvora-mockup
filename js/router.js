@@ -51,12 +51,19 @@ function observeReveals() {
 }
 
 function wireMenu() {
-  const btn = $("#menuBtn"), nav = $("#nav");
-  btn.onclick = () => {
-    const open = nav.classList.toggle("is-open");
-    btn.setAttribute("aria-expanded", open);
+  const btn = $("#menuBtn"), nav = $("#nav"), panel = $(".pn-links");
+  if (!btn || !nav) return;
+  const setOpen = on => {
+    nav.classList.toggle("is-open", on);
+    document.body.classList.toggle("menu-open", on);
+    btn.setAttribute("aria-expanded", on ? "true" : "false");
+    btn.setAttribute("aria-label", on ? "Close menu" : "Menu");
   };
-  $$(".pn-links a").forEach(a => a.addEventListener("click", () => {
-    nav.classList.remove("is-open"); btn.setAttribute("aria-expanded", false);
-  }));
+  btn.onclick = e => { e.preventDefault(); setOpen(!nav.classList.contains("is-open")); };
+  $$(".pn-links a").forEach(a => a.addEventListener("click", () => setOpen(false)));
+  // tapping the empty area of the panel closes it
+  if (panel) panel.addEventListener("click", e => { if (e.target === panel) setOpen(false); });
+  addEventListener("keydown", e => { if (e.key === "Escape" && nav.classList.contains("is-open")) setOpen(false); });
+  // never leave the page locked if the viewport grows past the breakpoint
+  addEventListener("resize", () => { if (innerWidth > 1080) setOpen(false); });
 }
