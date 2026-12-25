@@ -125,7 +125,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 /* ---------- pages ---------- */
 .page{max-width:var(--maxw);margin:0 auto;padding:0 var(--pad)}
 .page[hidden]{display:none}
-.page-head{padding:150px 0 42px;border-bottom:1px solid var(--line-soft)}
+.page-head{padding:150px 0 42px;border-bottom:1px solid var(--line-soft);scroll-margin-top:120px}
 .page-head.narrow{max-width:900px}
 
 /* ---------- hero ---------- */
@@ -239,8 +239,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 @keyframes cardIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 .card:nth-child(3n+2){transform:translateY(34px)}
 .card-media{position:relative;overflow:hidden;background:#FBF7EE;aspect-ratio:4/4.6;border-radius:3px}
-.card-media img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;padding:6%;transition:transform .8s var(--ease)}
-.card:hover .card-media img{transform:scale(1.035)}
+
 .card-idx{position:absolute;top:12px;left:12px;font-family:var(--f-mono);font-size:10.5px;color:var(--sage-2)}
 .tag{
   position:absolute;top:12px;right:12px;font-family:var(--f-mono);font-size:9.5px;letter-spacing:.1em;
@@ -381,7 +380,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   .foot-inner{grid-template-columns:1fr;gap:26px}
   .shelf-row{grid-template-columns:34px 1fr auto;gap:10px;padding:16px 2px}
   .shelf-row .nm{font-size:1.06rem}
-  .page-head{padding:112px 0 30px}
+  .page-head{padding:124px 0 30px;scroll-margin-top:96px}
   .hero-tick{display:none}
   .btn{padding:14px 22px;font-size:12px}
 }
@@ -445,8 +444,7 @@ body.showcasing .nav{opacity:0;pointer-events:none;transition:opacity .35s}
 
 /* collection card tracks + pdp gallery track: same sideways travel */
 .card-media{position:relative}
-.card-track{display:flex;height:100%;width:100%;transition:transform .6s cubic-bezier(.33,.02,.2,1)}
-.card-track img{flex:0 0 100%;width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;padding:6%;transform:scale(1.04);transition:transform .9s cubic-bezier(.33,.02,.2,1)}
+
 .card-media.at-rest .card-track img{transform:scale(1)}
 .pdp-main{position:relative;overflow:hidden}
 .pdp-track{display:flex;height:100%;width:100%;transition:transform .6s cubic-bezier(.33,.02,.2,1)}
@@ -571,6 +569,12 @@ body.showcasing .nav{opacity:0;pointer-events:none;transition:opacity .35s}
   .hp-r{height:45%;right:-3vw;bottom:15%}
   .hp-c{height:22%;bottom:9%}
 }
+
+/* product card: hover swaps to the second photo, a clean crossfade, nothing else moves */
+.card-media .card-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;mix-blend-mode:multiply;padding:6%}
+.card-media .card-img-2{opacity:0;transition:opacity .34s var(--ease);object-fit:cover;padding:0;mix-blend-mode:normal}
+.card.is-swap .card-img-2,.card:focus-visible .card-img-2{opacity:1}
+@media (prefers-reduced-motion:reduce){.card-media .card-img-2{transition:none}}
 
 </style>
 </head>
@@ -1017,7 +1021,8 @@ function buildGrid(filter = "all") {
   $("#grid").innerHTML = items.map((p, i) => `
     <a class="card" href="#/product/${p.handle}" data-link style="animation-delay:${i * 55}ms">
       <div class="card-media">
-        <div class="card-track">${p.imgs.map(s => `<img src="${s}" alt="${p.name}">`).join("")}</div>
+        <img class="card-img" src="${p.imgs[0]}" alt="${p.name}">
+        ${p.imgs[1] ? `<img class="card-img card-img-2" src="${p.imgs[1]}" alt="" aria-hidden="true">` : ""}
         <span class="card-idx">${String(PRODUCTS.indexOf(p) + 1).padStart(2, "0")}</span>
       </div>
       <div class="card-body">
@@ -1140,9 +1145,11 @@ function boot() {
   // exact full-bleed: subtract the scrollbar so 100vw does not overflow
   const setSb = () => document.documentElement.style.setProperty("--sb", (window.innerWidth - document.documentElement.clientWidth) + "px");
   setSb(); addEventListener("resize", setSb);
+  try { if ("scrollRestoration" in history) history.scrollRestoration = "manual"; } catch (e) {}
   buildShowcase();
   initHeroGrass();
   initAmbient();
+  wireCardHover();
   wireChips();
   wireMenu();
   makeWipe();
@@ -1164,6 +1171,21 @@ function boot() {
   if (params.get("static")) frozen = true;
   if (params.get("panel")) goPanel(+params.get("panel"), true);
   $("#scHint").textContent = "Hover to hold";
+}
+
+function wireCardHover() {
+  const grid = document.getElementById("grid");
+  if (!grid || grid.dataset.hoverWired) return;
+  grid.dataset.hoverWired = "1";
+  grid.addEventListener("pointerover", e => {
+    if (e.pointerType !== "mouse") return;            // touch never swaps: nothing to get stuck
+    const card = e.target.closest && e.target.closest(".card");
+    if (card) card.classList.add("is-swap");
+  });
+  grid.addEventListener("pointerout", e => {
+    const card = e.target.closest && e.target.closest(".card");
+    if (card && !card.contains(e.relatedTarget)) card.classList.remove("is-swap");
+  });
 }
 
 function wireChips() {
