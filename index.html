@@ -84,6 +84,18 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .nav-wa{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--line);padding-bottom:2px}
 .cart-btn{position:relative;display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--line);border-radius:50%}
 .cart-btn svg{width:18px;height:18px;fill:none;stroke:var(--ink);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.sound-btn{position:relative;display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:none;color:var(--ink);transition:border-color .5s var(--ease)}
+.sound-btn:hover{border-color:rgba(30,42,32,.34)}
+.sound-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.sound-btn .wave,.sound-btn .slash{transition:opacity .6s var(--ease)}
+.sound-btn .wave{opacity:0}
+.sound-btn .slash{opacity:1}
+.sound-btn[aria-pressed="true"] .wave{opacity:1}
+.sound-btn[aria-pressed="true"] .slash{opacity:0}
+.sound-btn::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid var(--sage);opacity:0;transform:scale(.92);transition:opacity 1.2s var(--ease),transform 1.2s var(--ease);pointer-events:none}
+.sound-btn[aria-pressed="true"]::after{opacity:.4;transform:scale(1)}
+.sound-btn[disabled]{opacity:.35;cursor:default}
+.foot-base{flex-wrap:wrap;gap:6px 18px}
 .cart-count{
   position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;
   background:var(--clay);color:#fff;font-family:var(--f-mono);font-size:10px;
@@ -514,6 +526,15 @@ body.showcasing .nav{opacity:0;pointer-events:none;transition:opacity .35s}
     </nav>
     <div class="nav-right">
       <a class="nav-wa" href="https://wa.me/201000000000" target="_blank" rel="noopener">WhatsApp</a>
+      <!-- Ambient track: "Heavenly Loop" by isaiah658, CC0 (public domain), OpenGameArt.org -->
+      <button class="sound-btn" id="soundBtn" type="button" aria-pressed="false" aria-label="Play ambient sound" title="Ambient sound">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9.6h3.1L11.8 5.6v12.8L7.1 14.4H4z"/>
+          <path class="wave" d="M15.1 9.4a3.6 3.6 0 0 1 0 5.2"/>
+          <path class="wave" d="M17.7 6.9a7.1 7.1 0 0 1 0 10.2"/>
+          <path class="slash" d="M15.6 9.6l5.2 5.2M20.8 9.6l-5.2 5.2"/>
+        </svg>
+      </button>
       <button class="cart-btn" id="cartBtn" aria-label="Cart">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1.2 11.2a2 2 0 0 1-2 1.8H9.2a2 2 0 0 1-2-1.8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>
         <span class="cart-count" id="cartCount">0</span>
@@ -711,6 +732,7 @@ body.showcasing .nav{opacity:0;pointer-events:none;transition:opacity .35s}
   <div class="foot-base">
     <span>© 2026 Elvora</span>
     <span class="mock">Design mockup · sample measurements shown</span>
+    <span class="mock">Ambient sound: “Heavenly Loop” by isaiah658 (CC0)</span>
   </div>
 </footer>
 
@@ -1071,6 +1093,7 @@ function wireMenu() {
 function boot() {
   buildShowcase();
   initHeroGrass();
+  initAmbient();
   wireChips();
   wireMenu();
   makeWipe();
@@ -1273,6 +1296,94 @@ function initHeroGrass() {
   if (still) {                       // reduced motion: one calm still frame, no loop
     pointer.active = false;
     draw(performance.now());
+  }
+}
+
+/* ---------- ambient sound: quiet, opt-in, remembered ---------- */
+function initAmbient(){
+  const btn = document.getElementById("soundBtn");
+  if(!btn) return;
+  const KEY = "elvora-sound";
+  const TARGET = 0.30, FADE_IN = 2.8, FADE_OUT = 1.4;
+  let ctx = null, gain = null, node = null, buffer = null, loading = null, wanted = false;
+
+  const setUI = on => {
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.setAttribute("aria-label", on ? "Mute ambient sound" : "Play ambient sound");
+  };
+  const remember = on => { try{ localStorage.setItem(KEY, on ? "on" : "off"); }catch(e){} };
+
+  function load(){
+    if(buffer) return Promise.resolve(buffer);
+    if(loading) return loading;
+    loading = fetch("ambient.mp3")
+      .then(r => { if(!r.ok) throw new Error("audio " + r.status); return r.arrayBuffer(); })
+      .then(ab => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)))
+      .then(b => (buffer = b));
+    return loading;
+  }
+
+  function fail(){
+    wanted = false; remember(false); setUI(false);
+    btn.disabled = true; btn.title = "Ambient sound unavailable";
+  }
+
+  async function play(){
+    try{
+      if(!ctx){
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if(!AC) return fail();
+        ctx = new AC();
+      }
+      if(ctx.state === "suspended") await ctx.resume();
+      const b = await load();
+      if(!wanted || node) return;
+      gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(TARGET, ctx.currentTime + FADE_IN);
+      gain.connect(ctx.destination);
+      node = ctx.createBufferSource();
+      node.buffer = b; node.loop = true; node.connect(gain); node.start();
+      setUI(true);
+    }catch(e){ fail(); }
+  }
+
+  function pause(){
+    if(!node || !ctx){ setUI(false); return; }
+    const g = gain, n = node, t = ctx.currentTime;
+    gain = null; node = null;
+    try{
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.linearRampToValueAtTime(0.0001, t + FADE_OUT);
+    }catch(e){}
+    setTimeout(() => { try{ n.stop(); n.disconnect(); g.disconnect(); }catch(e){} }, (FADE_OUT + 0.25) * 1000);
+    setUI(false);
+  }
+
+  function set(on){
+    wanted = on; remember(on);
+    on ? play() : pause();
+  }
+
+  btn.addEventListener("click", e => { e.preventDefault(); set(!wanted); });
+
+  document.addEventListener("visibilitychange", () => {
+    if(!ctx) return;
+    if(document.hidden) ctx.suspend();
+    else if(wanted) ctx.resume();
+  });
+
+  if(localStorage.getItem(KEY) === "on"){
+    const resume = () => {
+      document.removeEventListener("pointerdown", resume, true);
+      document.removeEventListener("keydown", resume, true);
+      set(true);
+    };
+    document.addEventListener("pointerdown", resume, true);
+    document.addEventListener("keydown", resume, true);
+  } else {
+    setUI(false);
   }
 }
 
